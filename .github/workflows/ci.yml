@@ -1,0 +1,76 @@
+name: Week 3 CI Pipeline
+
+on:
+  push:
+    branches:
+      - "**"
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build and Test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+
+      # 1. Checkout repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Cache pip packages
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-${{ matrix.python-version }}-
+
+      # 3. Setup Python
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # 4. Install dependencies
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # 5. Run application
+      - name: Run application
+        run: |
+          chmod +x app.sh
+          ./app.sh | tee app-output.txt
+
+      # 6. Run tests
+      - name: Run tests
+        run: |
+          chmod +x test.sh
+          ./test.sh
+
+      # 7. Reference repository secret
+      - name: Configure application environment
+        env:
+          APP_ENV: ${{ secrets.APP_ENV }}
+        run: |
+          echo "Application environment: ${APP_ENV:-not-configured}"
+
+      # 8. Upload artifact
+      - name: Upload application artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-output-python-${{ matrix.python-version }}
+          path: app-output.txt
+          if-no-files-found: error
