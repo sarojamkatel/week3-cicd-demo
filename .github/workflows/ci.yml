@@ -65,7 +65,10 @@ jobs:
         env:
           APP_ENV: ${{ secrets.APP_ENV }}
         run: |
-          echo "Application environment: ${APP_ENV:-not-configured}"
+          if [[ -z "$APP_ENV" ]]; then
+            echo "::error::APP_ENV secret is not configured"
+            exit 1
+          fi
 
       # 8. Upload artifact
       - name: Upload application artifact
